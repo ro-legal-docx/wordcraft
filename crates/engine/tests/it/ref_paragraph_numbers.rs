@@ -182,9 +182,9 @@ fn ref_number_switches_show_the_paragraph_number_as_word_does() {
     assert_eq!(got, want);
 }
 
-/// Word retains context already rendered by the target's own label for relative REF.
+/// A relative reference can retain or remove the shared prefix embedded in the target label.
 #[test]
-fn relative_number_keeps_context_already_in_the_target_label() {
+fn relative_number_observes_the_selected_context_in_the_target_label() {
     let body = [
         para(Some((2, 0)), &text("Root")),
         para(Some((2, 1)), &text("First section")),
@@ -198,7 +198,8 @@ fn relative_number_keeps_context_already_in_the_target_label() {
     let mut s = open(&body);
     s.run("references.updateFields", &json!({"all": true})).unwrap();
     let got: Vec<_> = fields(&s).into_iter().map(|(_, r)| r).collect();
-    assert_eq!(got, ["1.1.1", "1.1.1", "1.1.1"]);
+    let expected = if cfg!(feature = "legacy-ref-context") { ["1", "1.1", "1.1.1"] } else { ["1.1.1", "1.1.1", "1.1.1"] };
+    assert_eq!(got, expected);
 }
 
 /// Cached values of unsupported switches, missing targets and locked fields are not replaced with paragraph text.
@@ -250,7 +251,7 @@ fn numeric_refs_survive_undo_redo_and_docx_round_trip() {
 
 /// Context already displayed by a needed parent label is retained as Word measured it.
 #[test]
-fn relative_number_from_the_root_keeps_the_parents_rendered_context() {
+fn relative_number_from_the_root_observes_the_selected_parent_context() {
     let body = [
         para(Some((1, 0)), &field(r"REF _Target \r", "STALE")),
         para(Some((1, 1)), &text("Synthetic section")),
@@ -259,7 +260,7 @@ fn relative_number_from_the_root_keeps_the_parents_rendered_context() {
     .concat();
     let mut s = open(&body);
     s.run("references.updateFields", &json!({"all":true})).unwrap();
-    assert_eq!(fields(&s)[0].1, "1.1(a)");
+    assert_eq!(fields(&s)[0].1, if cfg!(feature = "legacy-ref-context") { "1(a)" } else { "1.1(a)" });
 }
 
 /// A header can reference a body list without inheriting the body caret's relative context.
@@ -381,12 +382,14 @@ fn relative_refs_keep_the_legal_template_in_the_six_measured_contexts() {
     let mut s = open(&body);
     s.run("references.updateFields", &json!({"all":true})).unwrap();
     let got: Vec<_> = fields(&s).into_iter().map(|(_, r)| r).collect();
-    assert_eq!(got, ["2.2.2", "2.2", "2.2.2", "2.2", "2.2.2", "2.2"]);
+    let expected =
+        if cfg!(feature = "legacy-ref-context") { ["2.2", "2", "2", "2", "2.2", "2"] } else { ["2.2.2", "2.2", "2.2.2", "2.2", "2.2.2", "2.2"] };
+    assert_eq!(got, expected);
 }
 
-/// Equal counter values in another list do not provide shared relative context.
+/// Official mode distinguishes numbering instances. Legacy mode compares their counter values.
 #[test]
-fn relative_context_is_not_shared_by_different_lists() {
+fn relative_context_between_different_lists_observes_the_selected_mode() {
     let mut s = open(
         &[
             para(Some((4, 0)), &text("Synthetic target root")),
@@ -397,5 +400,5 @@ fn relative_context_is_not_shared_by_different_lists() {
         .concat(),
     );
     s.run("references.updateFields", &json!({"all":true})).unwrap();
-    assert_eq!(fields(&s)[0].1, "1(a)");
+    assert_eq!(fields(&s)[0].1, if cfg!(feature = "legacy-ref-context") { "(a)" } else { "1(a)" });
 }

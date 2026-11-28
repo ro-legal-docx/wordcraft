@@ -75,6 +75,29 @@ fn ref_part(label: &str) -> &str {
     label.trim().trim_end_matches('.').trim_end()
 }
 
+/// A level's displayed number, with shared context removed only in legacy REF mode.
+/// Remove one complete ancestor prefix so a repeated number such as 4.4.4 keeps its own 4.
+fn number_part(t: &ParaNumber, level: usize, first: usize) -> Option<&str> {
+    let label = ref_part(t.labels.get(level)?.as_deref()?);
+    if !cfg!(feature = "legacy-ref-context") || first == 0 {
+        return Some(label);
+    }
+    let levels = t.shows.get(level).map(Vec::as_slice).unwrap_or_default();
+    let shared = &levels[..levels.iter().take_while(|k| **k < first).count()];
+    if shared.is_empty() {
+        return Some(label);
+    }
+    // A differently decorated prefix is ambiguous. Leave the field's cached value intact.
+    (0..first).rev().find_map(|k| {
+        let ancestors = t.shows.get(k)?;
+        if !shared.iter().all(|n| ancestors.contains(n)) {
+            return None;
+        }
+        let prefix = ref_part(t.labels.get(k)?.as_deref()?);
+        label.strip_prefix(prefix).map(|rest| rest.trim_start_matches(|c: char| c == '.' || c.is_whitespace())).filter(|s| !s.is_empty())
+    })
+}
+
 /// The number `REF \n`, `\r` or `\w` shows for the bookmarked paragraph `target` (ECMA-376 Part 1
 /// §17.16.5.51), as Word computes it:
 /// - `\n` (no context): the paragraph's own label.
@@ -91,27 +114,24 @@ fn ref_part(label: &str) -> &str {
 pub(super) fn ref_number(numbers: &std::collections::HashMap<Path, ParaNumber>, target: &Path, from: Option<&Path>, switch: char) -> Option<String> {
     let t = numbers.get(target)?;
     let level = t.values.len().checked_sub(1)?;
-    let own = t.labels.get(level)?.as_deref()?;
-    let mut out = ref_part(own).to_string();
     if switch == 'n' {
-        return Some(out);
+        return Some(ref_part(t.labels.get(level)?.as_deref()?).to_string());
     }
     let used = |k: usize| t.started.get(k).copied().unwrap_or(false);
     let first = match (switch, from.and_then(|p| numbers.get(p))) {
-        ('r', Some(f)) if f.list == t.list => {
+        ('r', Some(f)) if f.list == t.list || cfg!(feature = "legacy-ref-context") => {
             (0..level).take_while(|&k| !used(k) || (f.values.get(k).is_some() && f.values.get(k) == t.values.get(k))).count()
         }
         _ => 0,
     };
-    // Relative context suppresses added ancestors, never text already rendered in a label.
-    // Word's measured legal-template cases retain 2.2.2 even when 2 or 2.2 is shared.
+    let mut out = number_part(t, level, first)?.to_string();
     let mut shown = t.shows.get(level).cloned().unwrap_or_default();
     for k in (first..level).rev() {
         if shown.contains(&k) || !used(k) {
             continue;
         }
         if t.labels.get(k).is_some_and(Option::is_some) {
-            let prefix = ref_part(t.labels.get(k)?.as_deref()?);
+            let prefix = number_part(t, k, first)?;
             // Without a delimiter, joining separate numeric labels would invent a number.
             if prefix.chars().next_back().is_some_and(char::is_alphanumeric) && out.chars().next().is_some_and(char::is_alphanumeric) {
                 return None;
