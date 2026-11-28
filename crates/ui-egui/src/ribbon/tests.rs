@@ -1303,3 +1303,18 @@ fn a_labelled_split_button_shows_only_its_icon_when_compact() {
         }
     }
 }
+
+/// Romanian is reachable without growing the already full quick-language menu.
+#[test]
+fn romanian_proofing_language_is_selectable_and_named() {
+    assert!(crate::dialogs_layout::LANGUAGES.contains(&("ro-RO", "Romanian")));
+    for tag in ["ro-RO", "ro", "ron", "rum", "mo", "mol"] {
+        assert_eq!(language_name(Some(tag)), "Romanian", "{tag}");
+    }
+    let mut app = WordApp::new(Session::new(wordcraft_doc::Document::from_text("Text sintetic.")), crate::Services::default());
+    app.run("select.all", json!({})).unwrap();
+    app.run("review.language", json!({"lang":"ro-RO"})).unwrap();
+    app.run("ui.dialog", json!({"name":"language"})).unwrap();
+    let form = crate::dialogs_layout::LanguageForm::read(&app);
+    assert_eq!(form.lang, "ro-RO");
+}
