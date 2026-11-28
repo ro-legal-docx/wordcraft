@@ -315,8 +315,12 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
         // area, its original headers get their own page. Intermediate row fragments
         // have no repeated headers; the final fragment repeats them if they fit.
         // Do not change the fitting-row or ordinary splittable-row contracts.
-        let separate_headers =
-            ri == first && !pb.web && !header_rows.is_empty() && oversized_cant_split && row.height + row.edge > pb.sect.text_height() + 0.01;
+        let separate_headers = !cfg!(feature = "legacy-row-headers")
+            && ri == first
+            && !pb.web
+            && !header_rows.is_empty()
+            && oversized_cant_split
+            && row.height + row.edge > pb.sect.text_height() + 0.01;
         let mut rest: Option<table::RowLayout> = None;
         // On a new page holding only the repeated header rows.
         let mut fresh = false;
