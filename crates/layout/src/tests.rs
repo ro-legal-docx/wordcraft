@@ -12,6 +12,7 @@ mod complex;
 mod float_top;
 mod grid;
 mod keep_spacing;
+mod kept_table;
 mod ligature;
 pub(crate) mod linear;
 mod missing_glyphs;
