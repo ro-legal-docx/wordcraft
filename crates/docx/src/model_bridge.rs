@@ -216,9 +216,7 @@ pub fn from_shared_model(mut source: craft_wordmodel::Document) -> Result<wordcr
     document.numbering = Arc::new(convert((*numbering).clone())?);
     document.comments = convert(comments)?;
     document.revisions = convert(revisions)?;
-    let compat_mode = settings.effective_compat_mode();
     document.settings = convert(settings)?;
-    document.settings.compat_mode = compat_mode;
     document.core = convert(core)?;
     document.sources = convert(sources)?;
     document.custom_props = convert(custom_props)?;
@@ -325,7 +323,7 @@ fn object_value_to_shared(source: &wordcraft_doc::para::InlineObject) -> Result<
 }
 
 fn group_child_value_to_shared(source: &wordcraft_doc::para::GroupChild) -> Result<craft_wordmodel::para::GroupChild, DocxError> {
-    Ok(craft_wordmodel::para::GroupChild { x: source.x, y: source.y, obj: object_value_to_shared(&source.obj)?, link: None })
+    Ok(craft_wordmodel::para::GroupChild { x: source.x, y: source.y, obj: object_value_to_shared(&source.obj)? })
 }
 
 fn table_value_to_shared(source: &wordcraft_doc::table::Table) -> Result<craft_wordmodel::table::Table, DocxError> {
@@ -596,7 +594,6 @@ mod tests {
             ch_w: 64.0,
             ch_h: 48.0,
             children: vec![craft_wordmodel::para::GroupChild {
-                link: None,
                 x: 4.0,
                 y: 6.0,
                 obj: craft_wordmodel::para::InlineObject::Field {
@@ -624,7 +621,7 @@ mod tests {
                 ..Default::default()
             },
         );
-        source.settings.compat_mode = Some(11);
+        source.settings.compat_mode = 11;
         let image = Arc::new(vec![0x5a; 1 << 16]);
         source.media.insert("image1.png".into(), image.clone());
 
