@@ -8,6 +8,13 @@ use super::page::{PageBuilder, PageFrame, page_frame};
 use super::placed::Placed;
 use super::{Anchor, Arc, HeightRule, Path, Rect, StoryRef, TableFloat, ViewMode, WrapText, table};
 
+/// Read the distribution's opt-in once. Without an explicit \`1\`, use Word's header sequence.
+pub(super) fn legacy_row_headers() -> bool {
+    static LEGACY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    cfg!(feature = "legacy-row-headers")
+        && *LEGACY.get_or_init(|| std::env::var_os("WORDCRAFT_LEGACY_ROW_HEADERS").as_deref() == Some(std::ffi::OsStr::new("1")))
+}
+
 /// Footer page tables wrap only the intersecting body lines, which resume below them.
 pub(crate) fn footer_table_wraps(ctx: &mut Ctx, pb: &PageBuilder) -> Vec<WrapArea> {
     if pb.web || ctx.opts.view == ViewMode::Read {
@@ -315,7 +322,7 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
         // area, its original headers get their own page. Intermediate row fragments
         // have no repeated headers; the final fragment repeats them if they fit.
         // Do not change the fitting-row or ordinary splittable-row contracts.
-        let separate_headers = !cfg!(feature = "legacy-row-headers")
+        let separate_headers = !legacy_row_headers()
             && ri == first
             && !pb.web
             && !header_rows.is_empty()

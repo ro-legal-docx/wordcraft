@@ -134,7 +134,7 @@ fn oversized_cant_split_row_repeats_headers_for_the_selected_pagination_mode() {
             table.rows[headers].cells[0].blocks = lines_in_cell(80, "Synthetic");
         });
         let pages = assert_complete_row(&layout, 0, headers as u32, 80);
-        if cfg!(feature = "legacy-row-headers") {
+        if crate::table_flow::legacy_row_headers() {
             assert_eq!(pages.first(), Some(&0), "legacy pagination places the row under its original headers");
             for page in pages {
                 assert_eq!(rows[page], (0..=headers).collect::<Vec<_>>(), "repeat every header with body content");
@@ -157,7 +157,7 @@ fn continuous_section_moves_original_headers_off_the_partly_filled_page() {
     let rows = at_least_rows_pages(&layout);
     assert!(rows[0].is_empty(), "the header must move with its body: {rows:?}");
     let pages = assert_complete_row(&layout, 1, 1, 80);
-    if cfg!(feature = "legacy-row-headers") {
+    if crate::table_flow::legacy_row_headers() {
         assert_eq!(pages.first(), Some(&1));
         assert!(pages.iter().all(|page| rows[*page] == [0, 1]));
         return;
@@ -249,7 +249,7 @@ fn office_corpus_row_after_another_table_keeps_every_line_inside_the_page() {
         .enumerate()
         .filter_map(|(page, p)| p.items.iter().any(|item| matches!(item, Placed::Cell { table, row: 0, .. } if table.0 == [3])).then_some(page))
         .collect();
-    if cfg!(feature = "legacy-row-headers") {
+    if crate::table_flow::legacy_row_headers() {
         assert_eq!(headers, pages, "legacy pagination repeats the header with every body fragment");
     } else {
         assert_eq!(headers, [pages[0] - 1, *pages.last().unwrap()], "the original header and last-fragment repeat match the native corpus");
@@ -338,7 +338,7 @@ fn native_oversized_cant_split_header_sequence() {
                     page.items.iter().any(|it| matches!(it, Placed::Cell { table, row: 0, .. } if table.0 == [block])).then_some(i)
                 })
                 .collect();
-            if cant_split && cfg!(feature = "legacy-row-headers") {
+            if cant_split && crate::table_flow::legacy_row_headers() {
                 assert_eq!(headers, body, "legacy pagination repeats the header with every body fragment");
                 if !heading {
                     assert_eq!(body.first(), Some(&0));

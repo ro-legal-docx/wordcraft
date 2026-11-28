@@ -9,7 +9,7 @@ description = "WordCraft layout: shaping, line breaking, tabs, lists, tables, pa
 workspace = true
 
 [features]
-# Repeat the original header with each fragment of an oversized first body row.
+# Allow the process to request legacy repeated headers with WORDCRAFT_LEGACY_ROW_HEADERS=1.
 legacy-row-headers = []
 
 [dependencies]
