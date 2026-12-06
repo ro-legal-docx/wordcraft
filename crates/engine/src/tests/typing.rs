@@ -4674,6 +4674,23 @@ fn table_indent_control(character_units: bool, nested: bool, row: usize, direct_
     s
 }
 
+/// A table style can supply the cell's list without direct paragraph numbering.
+#[test]
+fn list_level_uses_numbering_from_the_enclosing_table_style() {
+    let mut s = table_indent_control(false, false, 1, None);
+    let path = s.sel.focus.path.clone();
+    run(&mut s, "para.numbering", json!({"kind":"upperLetter"}));
+    let number = s.doc.para_mut(StoryRef::Body, &path).unwrap().props.numbering.take().unwrap();
+    std::sync::Arc::make_mut(&mut s.doc.styles).get_mut("SyntheticTableBase").unwrap().para.numbering = Some(number);
+    let before = s.doc.clone();
+
+    run(&mut s, "para.listLevel", json!({"level":2}));
+    let direct = s.doc.para(StoryRef::Body, &path).unwrap().props.numbering;
+    assert_eq!(direct, Some(wordcraft_doc::props::NumRef { level: 2, ..number }));
+    run(&mut s, "edit.undo", json!({}));
+    assert_eq!(s.doc, before);
+}
+
 /// Commands start from the same inherited physical indent as visible cell layout,
 /// including nested tables and direct paragraph overrides, with history and DOCX retention.
 #[test]

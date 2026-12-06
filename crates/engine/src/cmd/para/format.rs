@@ -170,12 +170,15 @@ pub(in crate::cmd) fn change_list_level(s: &mut Session, story: StoryRef, path: 
     Ok(())
 }
 
-/// Change an effective list level, including numbering inherited through a paragraph style.
+/// Change the list level using the numbering inherited by the selected paragraph.
 pub(super) fn list_level(s: &mut Session, v: &Value) -> CmdResult {
     let level = p::u64(v, "level").unwrap_or(0).min(8) as u8;
     let story = s.sel.focus.story;
+    let mut tables = TableTextCache::new();
     for path in crate::cmd::selected_paths(s) {
-        let Some(number) = s.doc.para(story, &path).and_then(|p| s.doc.styles.resolve_para(&p.props).numbering).filter(|n| n.num != 0) else {
+        let Some(para) = s.doc.para(story, &path) else { continue };
+        let (number, _, _) = indent_props(s, para, story, &path, &mut tables);
+        let Some(number) = number.filter(|n| n.num != 0) else {
             continue;
         };
         change_list_level(s, story, &path, number, level)?;
