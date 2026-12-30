@@ -41,9 +41,9 @@ pub fn app_id() -> &'static str {
     id_for(identity())
 }
 
-pub const fn name_for(identity: LaunchIdentity) -> &'static str {
+pub fn name_for(identity: LaunchIdentity) -> &'static str {
     match identity {
-        LaunchIdentity::Stable => "WordCraft",
+        LaunchIdentity::Stable => crate::build_config::app_name(),
         LaunchIdentity::NightlyV1 => "WordCraft Nightly",
     }
 }
@@ -69,7 +69,7 @@ mod tests {
 
     #[test]
     fn the_channel_names_are_distinct_and_keep_the_stable_name() {
-        assert_eq!(name_for(LaunchIdentity::Stable), "WordCraft");
+        assert_eq!(name_for(LaunchIdentity::Stable), crate::build_config::app_name());
         assert_eq!(name_for(LaunchIdentity::NightlyV1), "WordCraft Nightly");
     }
 }

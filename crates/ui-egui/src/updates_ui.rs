@@ -45,7 +45,7 @@ impl WordApp {
     /// Whether the app asks for a newer release when it starts (off until the desktop app turns it on).
     #[cfg(not(target_arch = "wasm32"))]
     pub fn set_startup_update_check(&mut self, on: bool) {
-        self.updates_rt.startup_check = on;
+        self.updates_rt.startup_check = crate::build_config::startup_update_check(on);
     }
 
     /// Turns the self-update off for the rest of this process: no update is offered, and Help ▸
