@@ -680,6 +680,8 @@ mod tests {
             col_last: Some("2".into()),
             start: Some(BookmarkPlace { container: BookmarkContainer::Row, after: false, tables: 1 }),
             end: Some(BookmarkPlace { container: BookmarkContainer::Cell, after: true, tables: 0 }),
+            start_control_depth: 2,
+            end_control_depth: 1,
         };
         Arc::make_mut(&mut source.bookmark_attrs).insert("Range".into(), attrs.clone());
         let doc = from_shared_model(source).unwrap();
@@ -687,6 +689,8 @@ mod tests {
         assert_eq!(app_attrs.id, attrs.id);
         assert_eq!(app_attrs.col_first, attrs.col_first);
         assert_eq!(app_attrs.col_last, attrs.col_last);
+        assert_eq!(app_attrs.start_control_depth, 2);
+        assert_eq!(app_attrs.end_control_depth, 1);
         assert_eq!(app_attrs.start.unwrap().tables, 1);
         assert_eq!(app_attrs.end.unwrap().tables, 0);
         let bytes = serde_json::to_vec(&doc).unwrap();

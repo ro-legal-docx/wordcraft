@@ -319,15 +319,31 @@ fn direct_table_and_row_bookmarks_stay_outside_child_content_controls() {
 /// Apply the physical cell cap independently of merged columns and bookmark markers.
 #[test]
 fn physical_cell_limit_is_kept_with_horizontal_merges_and_row_bookmarks() {
-    let mut cells = String::new();
-    for i in 0..wordcraft_doc::table::MAX_COLS + 2 {
-        let merge = if i == 0 { "restart" } else { "continue" };
-        cells.push_str(&format!(r#"<w:tc><w:tcPr><w:hMerge w:val="{merge}"/><w:tcPrChange w:id="{i}" w:author="Revision{i}"><w:tcPr/></w:tcPrChange></w:tcPr><w:p/></w:tc>"#));
+    let limit = wordcraft_doc::table::MAX_COLS;
+    for merged in [false, true] {
+        let mut cells = String::new();
+        for i in 0..limit + 2 {
+            // The final two cells would become visible if a merged cell did not count toward the cap.
+            let merge = match (merged, i) {
+                (true, 0) => r#"<w:hMerge w:val="restart"/>"#,
+                (true, n) if n < limit => r#"<w:hMerge w:val="continue"/>"#,
+                _ => "",
+            };
+            cells.push_str(&format!(
+                r#"<w:tc><w:tcPr>{merge}<w:tcPrChange w:id="{i}" w:author="Revision{i}"><w:tcPr/></w:tcPrChange></w:tcPr><w:p/></w:tc>"#
+            ));
+        }
+        let body = table(&row(&format!("{}{}{}", start(501, "LimitedRow", false), cells, end(501))));
+        let d = wordcraft_docx::read(&package(&body, &para("header"))).unwrap();
+        let wordcraft_doc::Block::Table(table) = &*d.body[0] else { panic!("expected table") };
+        let cells = &table.rows[0].cells;
+        let retained = if merged { 1 } else { limit };
+        assert_eq!(cells.len(), retained);
+        assert_eq!(cells.iter().map(|c| c.props.span as usize).sum::<usize>(), limit);
+        // A collapsed continuation has no cell properties to carry a formatting revision.
+        assert_eq!(d.revisions.len(), retained);
+        assert_eq!(d.bookmarks().len(), 1);
     }
-    let body = table(&row(&format!("{}{}{}", start(501, "LimitedRow", false), cells, end(501))));
-    let d = wordcraft_docx::read(&package(&body, &para("header"))).unwrap();
-    assert_eq!(d.revisions.len(), wordcraft_doc::table::MAX_COLS);
-    assert_eq!(d.bookmarks().len(), 1);
 }
 
 /// Count empty physical rows when applying the table row limit.
