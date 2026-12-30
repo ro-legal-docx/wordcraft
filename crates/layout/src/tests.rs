@@ -26520,3 +26520,5 @@ fn bare_code_wingdings_bullet_draws_its_square() {
 mod table_cant_split;
 
 mod keep_spacing;
+
+mod kept_table;

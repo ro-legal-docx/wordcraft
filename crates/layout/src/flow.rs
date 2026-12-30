@@ -717,6 +717,14 @@ impl<'a> Flow<'a> {
                 }
             }
         }
+        if kept_next && !self.fresh(pb) && !pb.web
+            && let Some(false) = super::table_flow::kept_table_can_start(ctx, pb, self.block, pb.y + height + rp.space_after.max(0.0))
+        {
+            pb.advance(self.block, self.body_top);
+            unjoin(ctx, self.p);
+            pb.y += rp.space_before.min(0.0);
+            return rp.space_before.min(0.0);
+        }
         // A chain too long for any page is not carried over: it breaks at the page bottom, and
         // only keep lines together still moves the paragraph (#6593). One that needs more than a
         // whole page from here is that long, without walking back to where it starts.
