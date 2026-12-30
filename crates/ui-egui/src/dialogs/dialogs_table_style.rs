@@ -1248,9 +1248,11 @@ mod tests {
             style.parts.borders = Some(Borders { top: Some(border), ..Default::default() });
             let ctx = egui::Context::default();
             let out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                // Use the original 360 by 130 preview. A thumbnail clips the second 3 pt dash at the cell edge.
+                ui.set_width(360.0);
                 let look = TableLook::default();
                 Picture::painter(lab("Table style preview"), ThumbAspect::new(36, 13), |cx, rect| paint_preview(cx, rect, Some(&style), &look))
-                    .extent(PictureSize::Sample(ThumbSize::Large))
+                    .extent(PictureSize::Fill)
                     .show(ui);
             });
             let segments = out
