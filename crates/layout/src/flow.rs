@@ -699,6 +699,24 @@ impl<'a> Flow<'a> {
             } else {
                 0.0
             };
+        if kept_next && pb.at_margin() && pb.notes.is_empty() && !web_view(ctx)
+            && !has_lookahead_footnote(ctx.doc, self.p, &self.pl, self.pl.lines.len().saturating_sub(1))
+        {
+            if self.block + 1 == ctx.doc.body.len() {
+                need = own;
+            } else if let Some(Block::Para(p)) = ctx.doc.body.get(self.block + 1).map(|p| &**p) {
+                let rp = ctx.doc.styles.resolve_para(&p.props);
+                if !rp.keep_next && !rp.page_break_before {
+                    let mut counters = ctx.counters.clone();
+                    let label = p.props.numbering.or(rp.numbering).filter(|n| n.num != 0).and_then(|n| counters.next_label_indexed(&ctx.numbering,n.num,n.level));
+                    let pl = para_ahead_or_lay(ctx, p, self.laid_width, label);
+                    let last = if pl.rp.keep_lines { pl.lines.len().saturating_sub(1) } else if pl.rp.widow_control && pl.lines.len() >= 2 { if pl.lines.len()==3 {2} else {1} } else {0};
+                    if let Some(line) = pl.lines.get(last) && !has_lookahead_footnote(ctx.doc,p,&pl,last) {
+                        need -= line.height - fit_height(pb,line,&pl.rp,true);
+                    }
+                }
+            }
+        }
         // A chain too long for any page is not carried over: it breaks at the page bottom, and
         // only keep lines together still moves the paragraph (#6593). One that needs more than a
         // whole page from here is that long, without walking back to where it starts.
@@ -2032,4 +2050,12 @@ mod tests {
             assert!(pb.excl.is_empty(), "no text is emitted here, so no wrap area may remain here");
         });
     }
+}
+
+fn has_lookahead_footnote(doc: &Document, p: &Paragraph, pl: &ParaLayout, last: usize) -> bool {
+    pl.lines.first().zip(pl.lines.get(last)).is_some_and(|(first, last)| {
+        para_notes(doc, p, pl)
+            .iter()
+            .any(|(ci, id)| *ci >= first.c0 && *ci < last.c1 && doc.parts.get(id).is_some_and(|part| part.kind == wordcraft_doc::PartKind::Footnote))
+    })
 }
