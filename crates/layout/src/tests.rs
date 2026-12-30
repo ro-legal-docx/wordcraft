@@ -26524,3 +26524,46 @@ mod keep_spacing;
 mod kept_table;
 
 mod note_separator_spacing;
+
+#[test]
+fn oversized_row_header_policy_is_selected_per_process() {
+    const CASE: &str = "WORDCRAFT_TEST_ROW_HEADER_CASE";
+    const OPTION: &str = "WORDCRAFT_LEGACY_ROW_HEADERS";
+    if let Ok(expected) = std::env::var(CASE) {
+        let (_, pages) = at_least_rows(648.0, 2, |table| {
+            table.rows[0].props.header = true;
+            table.rows[0].props.height = Some(64.0);
+            table.rows[0].props.height_rule = wordcraft_doc::props::HeightRule::AtLeast;
+            table.rows[1].props.cant_split = true;
+            table.rows[1].cells[0].blocks = lines_in_cell(120, "Synthetic");
+        });
+        let headers: Vec<_> = pages.iter().enumerate().filter_map(|(i, rows)| rows.contains(&0).then_some(i)).collect();
+        let body: Vec<_> = pages.iter().enumerate().filter_map(|(i, rows)| rows.contains(&1).then_some(i)).collect();
+        assert!(body.len() >= 3);
+        if expected == "legacy" {
+            assert_eq!(body[0], 0);
+            assert_eq!(headers, body);
+        } else {
+            assert_eq!(body[0], 1);
+            assert_eq!(headers, [0, *body.last().unwrap()]);
+        }
+        return;
+    }
+    for setting in [None, Some("0"), Some("1")] {
+        let legacy = cfg!(feature = "legacy-row-headers") && setting == Some("1");
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+        child.args(["--exact", "tests::oversized_row_header_policy_is_selected_per_process", "--nocapture"]);
+        child.env(CASE, if legacy { "legacy" } else { "word" }).env_remove(OPTION);
+        if let Some(value) = setting {
+            child.env(OPTION, value);
+        }
+        let result = child.output().unwrap();
+        assert!(
+            result.status.success(),
+            "setting {setting:?}: {} {}",
+            String::from_utf8_lossy(&result.stdout),
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert!(String::from_utf8_lossy(&result.stdout).contains("1 passed"), "the child must execute its fixture");
+    }
+}

@@ -1178,6 +1178,9 @@ pub(crate) fn kept_table_can_start(ctx: &mut Ctx, pb: &PageBuilder, block: usize
     Some(!indivisible && !short_of_min && table::split_row_keeping_cells(geometry, room).is_some())
 }
 
+/// Read the distribution's opt-in once. Without an explicit \`1\`, use Word's header sequence.
 pub(super) fn legacy_row_headers() -> bool {
+    static LEGACY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     cfg!(feature = "legacy-row-headers")
+        && *LEGACY.get_or_init(|| std::env::var_os("WORDCRAFT_LEGACY_ROW_HEADERS").as_deref() == Some(std::ffi::OsStr::new("1")))
 }
