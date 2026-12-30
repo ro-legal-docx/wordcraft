@@ -120,9 +120,9 @@ fn cant_split_at_a_mid_page_section_top_moves_to_a_fresh_page() {
     }
 }
 
-/// The native single-header control gets a header-only page; retain the contract for a header prefix too.
+/// Check the first body fragment and each repeated header prefix in both pagination modes.
 #[test]
-fn oversized_cant_split_row_repeats_headers_only_on_its_final_fragment() {
+fn oversized_cant_split_row_repeats_headers_for_the_selected_pagination_mode() {
     for headers in [1, 2] {
         let (layout, rows) = at_least_rows(648.0, headers + 1, |table| {
             for row in table.rows.iter_mut().take(headers) {
@@ -134,6 +134,13 @@ fn oversized_cant_split_row_repeats_headers_only_on_its_final_fragment() {
             table.rows[headers].cells[0].blocks = lines_in_cell(80, "Synthetic");
         });
         let pages = assert_complete_row(&layout, 0, headers as u32, 80);
+        if cfg!(feature = "legacy-row-headers") {
+            assert_eq!(pages.first(), Some(&0), "legacy pagination places the row under its original headers");
+            for page in pages {
+                assert_eq!(rows[page], (0..=headers).collect::<Vec<_>>(), "repeat every header with body content");
+            }
+            continue;
+        }
         assert_eq!(pages.first(), Some(&1), "the original headers precede the first fragment, as observed in Word");
         assert_eq!(rows[0], (0..headers).collect::<Vec<_>>());
         for page in &pages {
@@ -150,6 +157,11 @@ fn continuous_section_moves_original_headers_off_the_partly_filled_page() {
     let rows = at_least_rows_pages(&layout);
     assert!(rows[0].is_empty(), "the header must move with its body: {rows:?}");
     let pages = assert_complete_row(&layout, 1, 1, 80);
+    if cfg!(feature = "legacy-row-headers") {
+        assert_eq!(pages.first(), Some(&1));
+        assert!(pages.iter().all(|page| rows[*page] == [0, 1]));
+        return;
+    }
     assert_eq!(rows[1], [0], "the original header starts a physically fresh page");
     assert_eq!(pages.first(), Some(&2));
     for page in &pages {
@@ -237,7 +249,11 @@ fn office_corpus_row_after_another_table_keeps_every_line_inside_the_page() {
         .enumerate()
         .filter_map(|(page, p)| p.items.iter().any(|item| matches!(item, Placed::Cell { table, row: 0, .. } if table.0 == [3])).then_some(page))
         .collect();
-    assert_eq!(headers, [pages[0] - 1, *pages.last().unwrap()], "the original header and last-fragment repeat match the native corpus");
+    if cfg!(feature = "legacy-row-headers") {
+        assert_eq!(headers, pages, "legacy pagination repeats the header with every body fragment");
+    } else {
+        assert_eq!(headers, [pages[0] - 1, *pages.last().unwrap()], "the original header and last-fragment repeat match the native corpus");
+    }
 }
 
 /// Advancing a mid-page continuous section's column does not gain a whole page.
@@ -322,7 +338,12 @@ fn native_oversized_cant_split_header_sequence() {
                     page.items.iter().any(|it| matches!(it, Placed::Cell { table, row: 0, .. } if table.0 == [block])).then_some(i)
                 })
                 .collect();
-            if cant_split {
+            if cant_split && cfg!(feature = "legacy-row-headers") {
+                assert_eq!(headers, body, "legacy pagination repeats the header with every body fragment");
+                if !heading {
+                    assert_eq!(body.first(), Some(&0));
+                }
+            } else if cant_split {
                 // Caption placement is independently fixed by #5166. This regression also
                 // runs on #4840 alone and pins the table's header/fragment sequence.
                 let original = if heading { headers[0] } else { 0 };

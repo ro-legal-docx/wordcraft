@@ -584,7 +584,7 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
         // when it fits there, and only on a page it still doesn't fit does it break.
         let splits_when_too_tall = ri >= header_rows.len() && t.rows.get(ri).is_some_and(|r| r.props.cant_split && !is_exact_height(r))
             && row.height + row.edge > (pb.uncapped_bottom() - pb.page_top - repeated_height).max(0.0) + 0.01;
-        let separate_headers = ri == first && !pb.web && !header_rows.is_empty() && splits_when_too_tall
+        let separate_headers = !legacy_row_headers() && ri == first && !pb.web && !header_rows.is_empty() && splits_when_too_tall
             && row.height + row.edge > pb.sect.text_height() + 0.01;
         let mut rest: Option<table::RowLayout> = None;
         // The row adjusted for where it lands, when a merge starting in it runs past the
@@ -1176,4 +1176,8 @@ pub(crate) fn kept_table_can_start(ctx: &mut Ctx, pb: &PageBuilder, block: usize
     let indivisible = row.props.cant_split || (row.props.height_rule == HeightRule::Exact && row.props.height.is_some_and(|h| h > 0.0));
     let short_of_min = row.props.height_rule == HeightRule::AtLeast && row.props.height.is_some_and(|h| h > room + 0.01);
     Some(!indivisible && !short_of_min && table::split_row_keeping_cells(geometry, room).is_some())
+}
+
+pub(super) fn legacy_row_headers() -> bool {
+    cfg!(feature = "legacy-row-headers")
 }
