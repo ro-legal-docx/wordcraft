@@ -689,34 +689,17 @@ impl<'a> Flow<'a> {
         let kept_next = keep_next && !closes_page && !break_mark;
         // (Against the whole column: balanced columns grow to hold it.)
         let room = pb.next_room(self.body_top);
-        let mut need = height
-            + if kept_next {
-                let prev = PrevGap::of(rp, self.label.is_some());
-                // The whole chain, not just its next eight paragraphs: one that fits on a page
-                // moves over whole rather than leaving its first paragraph at the bottom (#6593
-                // review).
-                next_first_line(ctx, self.block, self.laid_width, prev, pb.next_starts_page, &mut ctx.counters.clone(), room)
-            } else {
-                0.0
-            };
-        if kept_next && pb.at_margin() && pb.notes.is_empty() && !web_view(ctx)
-            && !has_lookahead_footnote(ctx.doc, self.p, &self.pl, self.pl.lines.len().saturating_sub(1))
-        {
-            if self.block + 1 == ctx.doc.body.len() {
-                need = own;
-            } else if let Some(Block::Para(p)) = ctx.doc.body.get(self.block + 1).map(|p| &**p) {
-                let rp = ctx.doc.styles.resolve_para(&p.props);
-                if !rp.keep_next && !rp.page_break_before {
-                    let mut counters = ctx.counters.clone();
-                    let label = p.props.numbering.or(rp.numbering).filter(|n| n.num != 0).and_then(|n| counters.next_label_indexed(&ctx.numbering,n.num,n.level));
-                    let pl = para_ahead_or_lay(ctx, p, self.laid_width, label);
-                    let last = if pl.rp.keep_lines { pl.lines.len().saturating_sub(1) } else if pl.rp.widow_control && pl.lines.len() >= 2 { if pl.lines.len()==3 {2} else {1} } else {0};
-                    if let Some(line) = pl.lines.get(last) && !has_lookahead_footnote(ctx.doc,p,&pl,last) {
-                        need -= line.height - fit_height(pb,line,&pl.rp,true);
-                    }
-                }
-            }
-        }
+        let free = pb.notes.is_empty() && rooms.bottom == 0.0
+            && !has_lookahead_footnote(ctx.doc, self.p, &self.pl, self.pl.lines.len().saturating_sub(1));
+        let mut need = if kept_next && self.block + 1 < ctx.doc.body.len() {
+            let prev = PrevGap::of(rp, self.label.is_some());
+            height + next_first_line(ctx, self.block, self.laid_width, prev, pb.next_starts_page,
+                &mut ctx.counters.clone(), (room, free.then_some(&*pb)))
+        } else if free {
+            own
+        } else {
+            height
+        };
         if kept_next && !self.fresh(pb) && !pb.web
             && let Some(false) = super::table_flow::kept_table_can_start(ctx, pb, self.block, pb.y + height + rp.space_after.max(0.0))
         {
@@ -916,7 +899,7 @@ impl<'a> Flow<'a> {
         let (Some(first), Some(last)) = (self.pl.lines.get(l0), self.pl.lines.last()) else { return fit.l1 };
         let tail = last.top + last.height - first.top + rooms.bottom;
         let prev = PrevGap::of(rp, self.label.is_some());
-        let need = tail + next_first_line(ctx, self.block, self.laid_width, prev, pb.next_starts_page, &mut ctx.counters.clone(), column);
+        let need = tail + next_first_line(ctx, self.block, self.laid_width, prev, pb.next_starts_page, &mut ctx.counters.clone(), (column, None));
         // A need no column can hold is left alone, as `keep_together` leaves it.
         if pb.y + need <= pb.bottom + 0.01 || need > column + 0.01 {
             return fit.l1;
@@ -1632,7 +1615,7 @@ fn settle_gap(prev: &PrevGap, mut before: f32, rp: &wordcraft_doc::resolve::Reso
 /// The chain stops at a paragraph that starts a new page anyway: nothing after it needs room
 /// here (#6593). `new_page`: the next section starts on a new page, so the chain ends at the
 /// paragraph closing this one.
-fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, prev: PrevGap, new_page: bool, counters: &mut Counters, room: f32) -> f32 {
+fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, prev: PrevGap, new_page: bool, counters: &mut Counters, (room, margin): (f32, Option<&PageBuilder>)) -> f32 {
     // Where the paragraph at `block` ends a section, the lists that start over after a section
     // break do before the next one counts, as when it is placed (#7382).
     if let Some(Block::Para(p)) = ctx.doc.body.get(block).map(|b| &**b)
@@ -1642,7 +1625,7 @@ fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, prev: PrevGap, new_p
     }
     match ctx.doc.body.get(block + 1).map(|b| &**b) {
         Some(Block::Para(p)) if !in_page_frame(ctx, p) && ctx.doc.styles.resolve_para(&p.props).page_break_before => 0.0,
-        _ => chain_room(ctx, block + 1, width, Some(prev), new_page, counters, room).unwrap_or(room),
+        _ => chain_room(ctx, block + 1, width, Some(prev), new_page, counters, (room, margin)).unwrap_or(room),
     }
 }
 
@@ -1665,7 +1648,7 @@ fn chain_room(
     mut prev: Option<PrevGap>,
     new_page: bool,
     counters: &mut Counters,
-    limit: f32,
+    (limit, mut margin): (f32, Option<&PageBuilder>),
 ) -> Option<f32> {
     let mut total = 0.0;
     let mut block = first;
@@ -1717,6 +1700,9 @@ fn chain_room(
                 let kept = keeps && (web_view(ctx) || !holds_break(&pl));
                 let bottom = if joined(ctx.doc, &ctx.doc.body, block, Some(block + 1), None) { 0.0 } else { own.bottom };
                 if kept && n < MAX_CHAIN {
+                    if margin.is_some() && has_lookahead_footnote(ctx.doc, p, &pl, pl.lines.len().saturating_sub(1)) {
+                        margin = None;
+                    }
                     total += gap + top + pl.height + bottom;
                     if total > limit {
                         return Some(total);
@@ -1743,8 +1729,19 @@ fn chain_room(
                     (Some(first), Some(last)) => last.top + last.height - first.top,
                     _ => 0.0,
                 };
+                let last = if pl.rp.keep_lines {
+                    pl.lines.len().saturating_sub(1)
+                } else if pl.rp.widow_control && pl.lines.len() >= 2 {
+                    if pl.lines.len() == 3 { 2 } else { 1 }
+                } else { 0 };
+                let leading = match (margin, pl.lines.get(last)) {
+                    (Some(pb), Some(line)) if (!pl.rp.keep_lines || bottom == 0.0)
+                        && !has_lookahead_footnote(ctx.doc, p, &pl, last) =>
+                            line.height - fit_height(pb, line, &pl.rp, true),
+                    _ => 0.0,
+                };
                 return Some(
-                    total
+                    total - leading
                         + gap
                         + top
                         + if pl.rp.keep_lines {
@@ -1802,7 +1799,7 @@ fn chain_overflows(ctx: &mut Ctx, block: usize, width: f32, new_page: bool, room
                 Some((at, counters)) if *at == start => counters.clone(),
                 _ => ctx.counters.clone(),
             };
-            return chain_room(ctx, start, width, None, new_page, &mut counters, room + 0.01).is_none_or(|h| h > room + 0.01);
+            return chain_room(ctx, start, width, None, new_page, &mut counters, (room + 0.01, None)).is_none_or(|h| h > room + 0.01);
         }
         start -= 1;
     }
@@ -1911,7 +1908,7 @@ mod tests {
             let mut reserved = None;
             crate::pass::with_flow_page(&doc, |ctx, pb| {
                 ctx.grid = crate::para::Grid::of(ctx.doc, &doc.last_section);
-                reserved = Some(next_first_line(ctx, 0, pb.col_w(), prev_of(ctx, 0), false, &mut ctx.counters.clone(), f32::INFINITY));
+                reserved = Some(next_first_line(ctx, 0, pb.col_w(), prev_of(ctx, 0), false, &mut ctx.counters.clone(), (f32::INFINITY, None)));
             });
             reserved.expect("the flow page was measured")
         };
@@ -1925,7 +1922,7 @@ mod tests {
         let room = |doc: &Document| {
             let mut reserved = None;
             crate::pass::with_flow_page(doc, |ctx, pb| {
-                reserved = Some(next_first_line(ctx, 0, pb.col_w(), prev_of(ctx, 0), false, &mut ctx.counters.clone(), f32::INFINITY));
+                reserved = Some(next_first_line(ctx, 0, pb.col_w(), prev_of(ctx, 0), false, &mut ctx.counters.clone(), (f32::INFINITY, None)));
             });
             reserved.expect("the flow page was measured")
         };
@@ -1974,13 +1971,13 @@ mod tests {
             ctx.next_label(doc.body[0].as_para().unwrap());
             let live = ctx.counters.values(&ctx.doc.numbering, num);
             let mut ahead = ctx.counters.clone();
-            next_first_line(ctx, 0, pb.col_w(), prev_of(ctx, 0), false, &mut ahead, f32::INFINITY);
+            next_first_line(ctx, 0, pb.col_w(), prev_of(ctx, 0), false, &mut ahead, (f32::INFINITY, None));
             // "Two" counted again from 1 in the look-ahead.
             assert_eq!(ahead.values(&ctx.doc.numbering, num).unwrap()[0], 1);
             assert_eq!(ctx.counters.values(&ctx.doc.numbering, num), live, "the live counters are untouched");
             // From "Two", the table is measured with the look-ahead's counters and gives them back.
             let mut ahead = ctx.counters.clone();
-            next_first_line(ctx, 1, pb.col_w(), prev_of(ctx, 1), false, &mut ahead, f32::INFINITY);
+            next_first_line(ctx, 1, pb.col_w(), prev_of(ctx, 1), false, &mut ahead, (f32::INFINITY, None));
             assert_eq!(ctx.counters.values(&ctx.doc.numbering, num), live, "the live counters are put back");
         });
     }
