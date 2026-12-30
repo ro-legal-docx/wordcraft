@@ -26522,3 +26522,5 @@ mod table_cant_split;
 mod keep_spacing;
 
 mod kept_table;
+
+mod note_separator_spacing;
