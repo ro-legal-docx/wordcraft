@@ -1155,6 +1155,10 @@ pub(crate) fn kept_table_can_start(ctx: &mut Ctx, pb: &PageBuilder, block: usize
     if table.props.float.is_some() || table_page_break_before(ctx.doc, table) {
         return None;
     }
+    // Before Word 2013 the tag's table_start_need allows a caption with headers alone.
+    if table.rows.first().is_some_and(|row| row.props.header) && ctx.doc.settings.effective_compat_mode() < wordcraft_doc::COMPAT_MODE_CURRENT {
+        return None;
+    }
     let counters = ctx.counters.clone();
     let eq_count = ctx.eq_count;
     let boxes = std::mem::take(&mut ctx.boxes);
@@ -1187,7 +1191,6 @@ pub(crate) fn kept_table_can_start(ctx: &mut Ctx, pb: &PageBuilder, block: usize
     Some(!indivisible && !short_of_min && table::split_row_keeping_cells(geometry, room).is_some())
 }
 
-/// Read the distribution's opt-in once. Without an explicit \`1\`, use Word's header sequence.
 /// Read the distribution's opt-in once. Without an explicit `1`, use Word's header sequence.
 pub(super) fn legacy_row_headers() -> bool {
     static LEGACY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
