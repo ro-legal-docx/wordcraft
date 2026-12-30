@@ -582,9 +582,14 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
         // A Can't Split row (not an exact one) that is taller than a page splits where the page
         // ends, as in Word (measured with synthetic documents): it moves to a new page first
         // when it fits there, and only on a page it still doesn't fit does it break.
-        let splits_when_too_tall = ri >= header_rows.len() && t.rows.get(ri).is_some_and(|r| r.props.cant_split && !is_exact_height(r))
+        let splits_when_too_tall = ri >= header_rows.len()
+            && t.rows.get(ri).is_some_and(|r| r.props.cant_split && !is_exact_height(r))
             && row.height + row.edge > (pb.uncapped_bottom() - pb.page_top - repeated_height).max(0.0) + 0.01;
-        let separate_headers = !legacy_row_headers() && ri == first && !pb.web && !header_rows.is_empty() && splits_when_too_tall
+        let separate_headers = !legacy_row_headers()
+            && ri == first
+            && !pb.web
+            && !header_rows.is_empty()
+            && splits_when_too_tall
             && row.height + row.edge > pb.sect.text_height() + 0.01;
         let mut rest: Option<table::RowLayout> = None;
         // The row adjusted for where it lands, when a merge starting in it runs past the
@@ -626,7 +631,9 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
             let first_part = rest.is_none() && (obstructed || (!pb.at_top() && !fresh && !under_top_headers));
             let moves_on = first_part && short_of_min(ri, room);
             // A row that fits the room but for the border below it is still placed whole.
-            let too_tall_to_keep = splits_when_too_tall && !obstructed && cur.height > room + 0.01
+            let too_tall_to_keep = splits_when_too_tall
+                && !obstructed
+                && cur.height > room + 0.01
                 && (pb.at_page_top() || fresh || (under_top_headers && !separate_headers));
             let split = match ((splittable || too_tall_to_keep) && !(moves_on || defer_kept || defer_merge), first_part) {
                 (false, _) => None,
@@ -662,7 +669,9 @@ pub(crate) fn place_table(ctx: &mut Ctx, pb: &mut PageBuilder, t: &wordcraft_doc
             }
             close_merges(pb);
             // Size and position the next fragment with its repeated headers, before drawing them.
-            let repeat = ri >= header_rows.len() && (!separate_headers || next.height + next.edge + repeated_height <= pb.uncapped_bottom() - pb.page_top + 0.01) && ctx.header_repeats.saturating_add(header_cost) <= header_cap;
+            let repeat = ri >= header_rows.len()
+                && (!separate_headers || next.height + next.edge + repeated_height <= pb.uncapped_bottom() - pb.page_top + 0.01)
+                && ctx.header_repeats.saturating_add(header_cost) <= header_cap;
             let headers = if repeat { repeated_height } else { 0.0 };
             (x, fragment_bottom) = advance_fragment(ctx, pb, (ri, next), height, headers);
             fresh = pb.at_page_top();

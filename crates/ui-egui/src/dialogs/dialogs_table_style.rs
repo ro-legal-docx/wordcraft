@@ -1236,6 +1236,8 @@ mod tests {
         let host = h.state().dialog_host.get_by_id::<FormHost<TableStyleForm>>(dialog_id).expect("form is hosted");
         let font = host.form().regions[host.form().region].font.clone();
         crate::test_harness::assert_names_face(&catalog, &font, "Inter", "Medium");
+    }
+
     /// Painted table borders retain their document dash/gap ratios at each stroke width.
     #[test]
     fn border_preview_table_patterns_match_document_strokes() {
@@ -1304,9 +1306,9 @@ mod tests {
         let ctx = egui::Context::default();
         let out = ctx.run_ui(egui::RawInput::default(), |ui| {
             let look = TableLook::default();
-                Picture::painter(lab("Table style preview"), ThumbAspect::new(36, 13), |cx, rect| paint_preview(cx, rect, Some(&style), &look))
-                    .extent(PictureSize::Sample(ThumbSize::Large))
-                    .show(ui);
+            Picture::painter(lab("Table style preview"), ThumbAspect::new(36, 13), |cx, rect| paint_preview(cx, rect, Some(&style), &look))
+                .extent(PictureSize::Sample(ThumbSize::Large))
+                .show(ui);
         });
         let dots = out
             .shapes

@@ -3202,6 +3202,7 @@ fn style_revisions_continue_xml_id_sequence_past_body() {
     let styles_xml = String::from_utf8(z.read("word/styles.xml", 16 << 20).unwrap().unwrap()).unwrap();
     assert!(styles_xml.contains(r#"<w:rPrChange w:id="2""#), "styles.xml continues with w:id=2: {styles_xml}");
     assert!(!styles_xml.contains(r#"<w:rPrChange w:id="1""#), "styles.xml must not restart at w:id=1: {styles_xml}");
+}
 
 /// Each border style keeps its own `w:val` through a save: `dashSmallGap` stays
 /// `dashSmallGap` (it was saved as `dashed`, a different pattern in Word).

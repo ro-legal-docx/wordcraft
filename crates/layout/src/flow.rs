@@ -689,18 +689,28 @@ impl<'a> Flow<'a> {
         let kept_next = keep_next && !closes_page && !break_mark;
         // (Against the whole column: balanced columns grow to hold it.)
         let room = pb.next_room(self.body_top);
-        let free = pb.notes.is_empty() && rooms.bottom == 0.0
-            && !has_lookahead_footnote(ctx.doc, self.p, &self.pl, self.pl.lines.len().saturating_sub(1));
+        let free =
+            pb.notes.is_empty() && rooms.bottom == 0.0 && !has_lookahead_footnote(ctx.doc, self.p, &self.pl, self.pl.lines.len().saturating_sub(1));
         let mut need = if kept_next && self.block + 1 < ctx.doc.body.len() {
             let prev = PrevGap::of(rp, self.label.is_some());
-            height + next_first_line(ctx, self.block, self.laid_width, prev, pb.next_starts_page,
-                &mut ctx.counters.clone(), (room, free.then_some(&*pb)))
+            height
+                + next_first_line(
+                    ctx,
+                    self.block,
+                    self.laid_width,
+                    prev,
+                    pb.next_starts_page,
+                    &mut ctx.counters.clone(),
+                    (room, free.then_some(&*pb)),
+                )
         } else if free {
             own
         } else {
             height
         };
-        if kept_next && !self.fresh(pb) && !pb.web
+        if kept_next
+            && !self.fresh(pb)
+            && !pb.web
             && let Some(false) = super::table_flow::kept_table_can_start(ctx, pb, self.block, pb.y + height + rp.space_after.max(0.0))
         {
             pb.advance(self.block, self.body_top);
@@ -1615,7 +1625,15 @@ fn settle_gap(prev: &PrevGap, mut before: f32, rp: &wordcraft_doc::resolve::Reso
 /// The chain stops at a paragraph that starts a new page anyway: nothing after it needs room
 /// here (#6593). `new_page`: the next section starts on a new page, so the chain ends at the
 /// paragraph closing this one.
-fn next_first_line(ctx: &mut Ctx, block: usize, width: f32, prev: PrevGap, new_page: bool, counters: &mut Counters, (room, margin): (f32, Option<&PageBuilder>)) -> f32 {
+fn next_first_line(
+    ctx: &mut Ctx,
+    block: usize,
+    width: f32,
+    prev: PrevGap,
+    new_page: bool,
+    counters: &mut Counters,
+    (room, margin): (f32, Option<&PageBuilder>),
+) -> f32 {
     // Where the paragraph at `block` ends a section, the lists that start over after a section
     // break do before the next one counts, as when it is placed (#7382).
     if let Some(Block::Para(p)) = ctx.doc.body.get(block).map(|b| &**b)
@@ -1733,11 +1751,13 @@ fn chain_room(
                     pl.lines.len().saturating_sub(1)
                 } else if pl.rp.widow_control && pl.lines.len() >= 2 {
                     if pl.lines.len() == 3 { 2 } else { 1 }
-                } else { 0 };
+                } else {
+                    0
+                };
                 let leading = match (margin, pl.lines.get(last)) {
-                    (Some(pb), Some(line)) if (!pl.rp.keep_lines || bottom == 0.0)
-                        && !has_lookahead_footnote(ctx.doc, p, &pl, last) =>
-                            line.height - fit_height(pb, line, &pl.rp, true),
+                    (Some(pb), Some(line)) if (!pl.rp.keep_lines || bottom == 0.0) && !has_lookahead_footnote(ctx.doc, p, &pl, last) => {
+                        line.height - fit_height(pb, line, &pl.rp, true)
+                    }
                     _ => 0.0,
                 };
                 return Some(

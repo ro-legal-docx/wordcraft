@@ -1350,7 +1350,7 @@ fn rtf_export_keeps_section_headers_and_footers() {
 {\footer \pard TEST FOOTER TWO\par}
 \pard TEST BODY TWO\par}";
     let before = crate::rtf::import(input).unwrap();
-    let after = crate::rtf::import(crate::rtf::export(&before).as_bytes()).unwrap();
+    let after = crate::rtf::import(crate::rtf::export(&before).unwrap().as_bytes()).unwrap();
     let stories = |d: &Document| {
         d.sections()
             .into_iter()
@@ -1387,7 +1387,7 @@ fn rtf_export_keeps_all_header_footer_destinations_and_shared_resources() {
     let original_header = before.parts.get(&before.last_section.headers.default.unwrap()).unwrap();
     assert!(original_header.blocks.iter().any(|b| matches!(&**b, Block::Table(_))), "synthetic input has a header table");
     before.settings.even_odd_headers = true;
-    let encoded = crate::rtf::export(&before);
+    let encoded = crate::rtf::export(&before).unwrap();
     assert!(encoded.contains("\\facingp"), "even-page stories need the document flag: {encoded}");
     for destination in ["headerr", "headerf", "headerl", "footerr", "footerf", "footerl"] {
         assert!(encoded.contains(&format!("{{\\{destination} ")), "{destination}: {encoded}");
@@ -1421,7 +1421,7 @@ fn rtf_export_distinguishes_linked_and_explicitly_empty_headers() {
 \sectd\pard TEST TWO\sect
 \sectd{\header }\pard TEST THREE\par}";
     let before = crate::rtf::import(input).unwrap();
-    let encoded = crate::rtf::export(&before);
+    let encoded = crate::rtf::export(&before).unwrap();
     let after = crate::rtf::import(encoded.as_bytes()).unwrap();
     let sections = after.sections();
     assert_eq!(sections.len(), 3);
@@ -1444,7 +1444,7 @@ fn rtf_roundtrip_keeps_even_odd_header_setting() {
         );
         let before = crate::rtf::import(input.as_bytes()).unwrap();
         assert_eq!(before.settings.even_odd_headers, enabled, "import {control:?}");
-        let encoded = crate::rtf::export(&before);
+        let encoded = crate::rtf::export(&before).unwrap();
         assert_eq!(encoded.contains("\\facingp"), enabled, "export {control:?}");
         for destination in if enabled { ["headerr", "footerr"] } else { ["header", "footer"] } {
             assert!(encoded.contains(&format!("{{\\{destination} ")), "{encoded}");
@@ -1744,7 +1744,7 @@ fn dash_small_gap_border_round_trips() {
     let FBlock::Para(para) = &flow.blocks[0] else { panic!() };
     assert_eq!(para.borders.unwrap().bottom.unwrap().style.ooxml(), "dashSmallGap");
     let doc = crate::rtf::import(rtf).unwrap();
-    let exported = crate::rtf::export(&doc);
+    let exported = crate::rtf::export(&doc).unwrap();
     assert!(exported.contains("\\brdrb\\brdrdashsm\\brdrw10"), "{exported}");
     let back = crate::rtf::import(exported.as_bytes()).unwrap();
     let para = back.body.iter().find_map(|b| if let wordcraft_doc::Block::Para(p) = &**b { Some(p) } else { None }).unwrap();

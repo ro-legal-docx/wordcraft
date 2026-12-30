@@ -2989,7 +2989,6 @@ fn typing_right_after_the_page_break_button_goes_on_the_new_page() {
     assert_eq!(text.trim_end_matches(['\r', '\n']), format!("Short paragraph.\n{}\nPage two", wordcraft_doc::para::PAGE_BREAK));
 }
 
-
 /// Romanian is reachable without growing the already full quick-language menu.
 #[test]
 fn romanian_proofing_language_is_selectable_and_named() {

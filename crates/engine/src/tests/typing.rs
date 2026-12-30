@@ -6281,7 +6281,6 @@ fn undo_right_after_enter_undoes_only_the_autocorrect() {
     assert_eq!(s.sel.focus, Pos::body(1, 0));
 }
 
-
 /// Where the first paragraph's list label starts (points from the page's text edge), and where its text starts.
 fn label_and_text_x(s: &mut Session) -> (f32, f32) {
     let l = s.layout();
