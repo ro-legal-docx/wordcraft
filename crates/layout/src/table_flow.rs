@@ -1179,6 +1179,7 @@ pub(crate) fn kept_table_can_start(ctx: &mut Ctx, pb: &PageBuilder, block: usize
 }
 
 /// Read the distribution's opt-in once. Without an explicit \`1\`, use Word's header sequence.
+/// Read the distribution's opt-in once. Without an explicit `1`, use Word's header sequence.
 pub(super) fn legacy_row_headers() -> bool {
     static LEGACY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     cfg!(feature = "legacy-row-headers")
