@@ -6282,7 +6282,7 @@ fn undo_right_after_enter_undoes_only_the_autocorrect() {
 }
 
 /// Where the first paragraph's list label starts (points from the page's text edge), and where its text starts.
-fn label_and_text_x(s: &mut Session) -> (f32, f32) {
+fn label_and_first_text_cluster_x(s: &mut Session) -> (f32, f32) {
     let l = s.layout();
     l.pages
         .iter()
@@ -6325,7 +6325,7 @@ fn changing_a_list_level_drops_a_direct_indent_after_tab() {
             assert_eq!(para.text, "Item", "{command}");
             assert_eq!(p.numbering.unwrap().level, expected, "{command}");
             assert_eq!((p.indent_left, p.indent_first, p.indent_left_chars, p.indent_first_chars), (None, None, None, None), "{command}");
-            label_and_text_x(&mut s)
+            label_and_first_text_cluster_x(&mut s)
         };
         assert_eq!(positions(true), positions(false), "{command}");
     }
@@ -6333,9 +6333,9 @@ fn changing_a_list_level_drops_a_direct_indent_after_tab() {
     let mut s = s();
     typ(&mut s, "Item");
     run(&mut s, "para.numbering", json!({"kind": "upperLetter"}));
-    let before = label_and_text_x(&mut s);
+    let before = label_and_first_text_cluster_x(&mut s);
     run(&mut s, "para.indents", json!({"left": 120.0, "firstLine": -6.0}));
-    assert_ne!(label_and_text_x(&mut s), before, "the drag moves the item");
+    assert_ne!(label_and_first_text_cluster_x(&mut s), before, "the drag moves the item");
 }
 
 /// Same-level and boundary commands keep all four direct indent forms and do not create history.
